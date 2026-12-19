@@ -1,0 +1,56 @@
+name: Render test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/render-test.yml"
+      - "scripts/render.sh"
+  workflow_dispatch:
+    inputs:
+      duration_seconds:
+        description: "Durasi video uji dalam detik"
+        required: true
+        default: "60"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    name: Render synthetic video
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Check FFmpeg
+        shell: bash
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+          echo "Runner CPU threads: $(nproc)"
+          free -h
+
+      - name: Render video
+        shell: bash
+        env:
+          DURATION_SECONDS: ${{ inputs.duration_seconds || '60' }}
+          WIDTH: "1080"
+          HEIGHT: "1920"
+          FPS: "30"
+          OUTPUT: out/render-test.mp4
+        run: bash scripts/render.sh
+
+      - name: Upload rendered video
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-video
+          path: out/render-test.mp4
+          if-no-files-found: error
+          retention-days: 7
